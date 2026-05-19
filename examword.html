@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure CBT Portal</title>
+    <!-- Mammoth.js library transforms the background Word file into readable text -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js"></script>
+    <style>
+        :root {
+            --primary: #007bff;
+            --primary-dark: #0056b3;
+            --success: #28a745;
+            --danger: #dc3545;
+            --gray-light: #f8f9fa;
+            --gray-border: #ced4da;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f0f2f5; color: #333; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+
+        /* Unified Layout Containers */
+        .card { background: white; width: 100%; max-width: 950px; padding: 30px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+        
+        /* 1. Login View Styles */
+        #login-view { max-width: 450px; text-align: center; }
+        .form-group { text-align: left; margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid var(--gray-border); border-radius: 6px; font-size: 16px; outline: none; }
+        .form-group input:focus { border-color: var(--primary); }
+        .sys-status { margin-top: 15px; font-size: 13px; color: #666; font-style: italic; }
+
+        /* 2. Exam View Dashboard Styles */
+        #exam-view { display: none; width: 100%; }
+        .exam-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eef0f2; padding-bottom: 15px; margin-bottom: 20px; }
+        .student-meta h2 { font-size: 20px; color: #111; }
+        .student-meta p { font-size: 14px; color: #666; }
+        .timer-badge { background: #333; color: #fff; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 18px; display: flex; align-items: center; gap: 6px; }
+
+        .exam-body { display: grid; grid-template-columns: 1fr 300px; gap: 300px; /* Responsive grid boundary split */ }
+        @media (max-width: 850px) { .exam-body { grid-template-columns: 1fr; gap: 20px; } }
+
+        /* Left Side: Question Content */
+        .question-box { background: var(--gray-light); border: 1px solid var(--gray-border); border-radius: 8px; padding: 20px; margin-bottom: 20px; min-height: 180px; }
+        .question-box h3 { font-size: 18px; margin-bottom: 15px; line-height: 1.5; }
+        .options-list label { display: block; background: white; padding: 12px 15px; margin-bottom: 10px; border: 1px solid var(--gray-border); border-radius: 6px; cursor: pointer; transition: all 0.2s ease; }
+        .options-list label:hover { background: #f1f7ff; border-color: var(--primary); }
+        .options-list input { margin-right: 10px; transform: scale(1.1); }
+        
+        .action-nav { display: flex; justify-content: space-between; margin-top: 20px; }
+
+        /* Right Side: Navigation Grid Map */
+        .sidebar-panel { border-left: 2px solid #eef0f2; padding-left: 20px; }
+        @media (max-width: 850px) { .sidebar-panel { border-left: none; padding-left: 0; border-top: 2px solid #eef0f2; padding-top: 20px; } }
+        .sidebar-panel h4 { font-size: 15px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: #555; }
+        
+        .nav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(45px, 1fr)); gap: 8px; margin-bottom: 25px; }
+        .nav-btn { background: #e9ecef; border: 1px solid var(--gray-border); border-radius: 4px; padding: 10px 0; font-weight: 600; font-size: 14px; cursor: pointer; text-align: center; transition: all 0.2s; }
+        
+        /* Status Color Codes */
+        .nav-btn.unanswered { background: var(--danger) !important; color: white; border-color: var(--danger); }
+        .nav-btn.answered { background: var(--success) !important; color: white; border-color: var(--success); }
+        .nav-btn.active { border: 2px solid #000; box-shadow: inset 0 0 4px rgba(0,0,0,0.2); }
+
+        /* Core Buttons */
+        .btn { padding: 10px 24px; font-size: 15px; font-weight: 600; border: none; border-radius: 6px; cursor: pointer; transition: background 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-primary:disabled { background: #b3d7ff; cursor: not-allowed; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-secondary:hover { background: #5a6268; }
+        .btn-submit { background: #212529; color: white; width: 100%; margin-top: 15px; }
+        .btn-submit:hover { background: #000; }
+    </style>
+</head>
+<body>
+
+<!-- 1. LOGIN / REGISTRATION VIEW -->
+<div id="login-view" class="card">
+    <h2 style="margin-bottom: 10px;">CBT Candidate Login</h2>
+    <p style="color:#666; margin-bottom: 25px; font-size: 14px;">Verify system details to start your examination.</p>
+    
+    <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="student-name" placeholder="e.g., John Okafor" required>
+    </div>
+    <div class="form-group">
+        <label>Registration Number</label>
+        <input type="text" id="student-reg" placeholder="e.g., 2026/JAMB/1092" required>
+    </div>
+
+    <button id="start-btn" class="btn btn-primary" style="width: 100%; padding: 12px;" onclick="startExam()" disabled>
+        Verifying Question Bank...
+    </button>
+    <p id="sys-msg" class="sys-status">Checking directory for 'questions.docx'...</p>
+</div>
+
+<!-- 2. MAIN ACTIVE CBT EXAM INTERFACE -->
+<div id="exam-view" class="card">
+    <div class="exam-header">
+        <div class="student-meta">
+            <h2 id="display-name">Candidate Name</h2>
+            <p id="display-reg">REG NO: 0000000000</p>
+        </div>
+        <div class="timer-badge">
+            <span style="font-size: 12px; font-weight: normal; color: #aaa; margin-right: 4px;">TIME LEFT:</span>
+            <span id="timer-clock">00:00</span>
+        </div>
+    </div>
+
+    <div class="exam-body">
+        <!-- Question Workspace Panel -->
+        <div>
+            <div class="question-box">
+                <h3 id="question-text">Loading question content...</h3>
+                <div id="options-container" class="options-list"></div>
+            </div>
+            <div class="action-nav">
+                <button class="btn btn-secondary" onclick="prevQuestion()">Previous</button>
+                <button class="btn btn-primary" onclick="nextQuestion()">Next</button>
+            </div>
+        </div>
+
+        <!-- Progress Metrics & Shortcuts Sidebar -->
+        <div class="sidebar-panel">
+            <h4>Question Navigation Map</h4>
+            <div id="navigation-grid" class="nav-grid"></div>
+            <hr style="border: 0; border-top: 1px solid #eef0f2; margin-bottom: 15px;">
+            <button class="btn btn-submit" onclick="confirmSubmission()">Submit Examination</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let quizData = [];
+    let userAnswers = {}; // Saves current chosen keys: { questionIndex: "Selected Option String" }
+    let visitedQuestions = {}; // Tracks which questions have been opened: { questionIndex: true }
+    let currentQuestionIndex = 0;
+    let examTimeMinutes = 15; // Set your custom duration here
+    let totalSecondsLeft = examTimeMinutes * 60;
+    let timerInterval = null;
+    let securityInfractions = 0;
+
+    // --- SYSTEM INIT: AUTO FETCH WORD FILE FROM FOLDER ---
+    window.addEventListener('DOMContentLoaded', () => {
+        // Blocks instant right clicks across the ecosystem
+        document.addEventListener('contextmenu', event => event.preventDefault());
+
+        fetch('questions.docx')
+            .then(response => {
+                if (!response.ok) throw new Error("Could not discover questions.docx in your current local directory directory path.");
+                return response.arrayBuffer();
+            })
+            .then(buffer => {
+                mammoth.extractRawText({ arrayBuffer: buffer })
+                    .then(result => {
+                        parseWordContent(result.value);
+                    });
+            })
+            .catch(error => {
+                document.getElementById('sys-msg').innerHTML = `<span style="color:red;">Error: Make sure 'questions.docx' is placed directly inside this folder.</span>`;
+                console.error(error);
+            });
+    });
+
+    // Parse text stream into system blocks
+    function parseWordContent(text) {
+        const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        let currentItem = null;
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+
+            if (/^\d+[\.\)]/.test(line)) {
+                if (currentItem) quizData.push(currentItem);
+                currentItem = {
+                    question: line.replace(/^\d+[\.\)]\s*/, ''),
+                    options: [],
+                    answer: ''
+                };
+            } else if (/^[A-D][\.\)]/i.test(line)) {
+                if (currentItem) currentItem.options.push(line.replace(/^[A-D][\.\)]\s*/, ''));
+            } else if (line.toLowerCase().startsWith('answer:')) {
+                if (currentItem) currentItem.answer = line.split(':')[1].trim();
+            }
+        }
+        if (currentItem) quizData.push(currentItem);
+
+        if (quizData.length > 0) {
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('start-btn').innerText = "Begin Examination";
+            document.getElementById('sys-msg').innerHTML = `<span style="color:green;">Question bank discovered and mapped (${quizData.length} questions). Ready.</span>`;
+        } else {
+            document.getElementById('sys-msg').innerHTML = `<span style="color:red;">Document found but formatting layout structure was unreadable.</span>`;
+        }
+    }
+
+    // --- INITIALIZE EXAM & ENFORCE SECURITY MODES ---
+    function startExam() {
+        const name = document.getElementById('student-name').value.trim();
+        const reg = document.getElementById('student-reg').value.trim();
+
+        if (!name || !reg) {
+            alert("Please fill out your Candidate Name and Registration Number completely!");
+            return;
+        }
+
+        // Apply Candidate Profile Meta
+        document.getElementById('display-name').innerText = name;
+        document.getElementById('display-reg').innerText = `REG NO: ${reg}`;
+
+        // Fire Fullscreen Sandbox Mode
+        const docEl = document.documentElement;
+        if (docEl.requestFullscreen) docEl.requestFullscreen();
+        else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+
+        // Hide Login Interface, Unveil CBT Core Workspace
+        document.getElementById('login-view').style.display = 'none';
+        document.getElementById('exam-view').style.display = 'block';
+
+        // Set Initial Progress Maps
+        visitedQuestions[0] = true;
+        buildNavigationGrid();
+        renderActiveQuestion();
+        startTimer();
+
+        // Engage Tab Switch Protection Mechanics after small system buffer delay
+        setTimeout(() => {
+            document.addEventListener('visibilitychange', handleTabCheatInfraction);
+            window.addEventListener('blur', handleTabCheatInfraction);
+        }, 1000);
+    }
+
+    // --- ANTI-CHEAT ACTION LOGIC ---
+    function handleTabCheatInfraction() {
+        if (document.hidden || !document.hasFocus()) {
+            securityInfractions++;
+            if (securityInfractions === 1) {
+                alert("⚠️ SECURITY WARNING:\nYou are prohibited from exiting this tab window or leaving fullscreen workspace boundaries! Next deviation will trigger systemic auto-submission.");
+            } else if (securityInfractions >= 2) {
+                alert("🚨 EXAM TERMINATED:\nMultiple browser navigation attempts detected. Your session responses have been forced locked and automatically filed.");
+                submitQuizAnswers();
+            }
+        }
+    }
+
+    // --- TIMED MATRIX MANAGEMENT ---
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            if (totalSecondsLeft <= 0) {
+                clearInterval(timerInterval);
+                alert("⏰ Time is up! Your answers are being compiled and submitted automatically.");
+                submitQuizAnswers();
+                return;
+            }
+            totalSecondsLeft--;
+            
+            const mins = Math.floor(totalSecondsLeft / 60);
+            const secs = totalSecondsLeft % 60;
+            document.getElementById('timer-clock').innerText = 
+                `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            
+            if (totalSecondsLeft <= 60) {
+                document.getElementById('timer-clock').style.color = 'var(--danger)';
+            }
+        }, 1000);
+    }
+
+    // --- CBT DISPLAY CORE ENGINE ---
+    function renderActiveQuestion() {
+        const currentData = quizData[currentQuestionIndex];
+        document.getElementById('question-text').innerText = `Question ${currentQuestionIndex + 1}: ${currentData.question}`;
+        
+        const optionsDiv = document.getElementById('options-container');
+        optionsDiv.innerHTML = ''; 
+        
+        currentData.options.forEach(option => {
+            const isChecked = userAnswers[currentQuestionIndex] === option ? 'checked' : '';
+            optionsDiv.innerHTML += `
+                <label>
+                    <input type="radio" name="cbt-choice" value="${option}" ${isChecked} onchange="saveAnswer('${option}')"> 
+                    ${option}
+                </label>
+            `;
+        });
+
+        updateNavigationGridUI();
+    }
+
+    function saveAnswer(selectedOption) {
+        userAnswers[currentQuestionIndex] = selectedOption;
+        updateNavigationGridUI();
+    }
+
+    // --- NAVIGATION MAP GENERATOR ---
+    function buildNavigationGrid() {
+        const grid = document.getElementById('navigation-grid');
+        grid.innerHTML = '';
+        
+        quizData.forEach((_, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'nav-btn';
+            btn.id = `nav-btn-${index}`;
+            btn.innerText = index + 1;
+            btn.onclick = () => jumpToQuestion(index);
+            grid.appendChild(btn);
+        });
+    }
+
+    function updateNavigationGridUI() {
+        quizData.forEach((_, index) => {
+            const btn = document.getElementById(`nav-btn-${index}`);
+            if (!btn) return;
+
+            // Remove previous active state styling
+            btn.classList.remove('active', 'answered', 'unanswered');
+
+            if (index === currentQuestionIndex) {
+                btn.classList.add('active');
+            }
+
+            // Color-code based on structural state rules
+            if (userAnswers[index] !== undefined) {
+                btn.classList.add('answered');
+            } else if (visitedQuestions[index] === true) {
+                btn.classList.add('unanswered');
+            }
+        });
+    }
+
+    function jumpToQuestion(targetIndex) {
+        visitedQuestions[targetIndex] = true;
+        currentQuestionIndex = targetIndex;
+        renderActiveQuestion();
+    }
+
+    function nextQuestion() {
+        if (currentQuestionIndex < quizData.length - 1) {
+            currentQuestionIndex++;
+            visitedQuestions[currentQuestionIndex] = true;
+            renderActiveQuestion();
+        }
+    }
+
+    function prevQuestion() {
+        if (currentQuestionIndex > 0) {
+            currentQuestionIndex--;
+            visitedQuestions[currentQuestionIndex] = true;
+            renderActiveQuestion();
+        }
+    }
+
+    // --- SUBMISSION HANDLERS ---
+    function confirmSubmission() {
+        const unansweredCount = quizData.length - Object.keys(userAnswers).length;
+        let msg = "Are you sure you want to finish and submit your exam score answers?";
+        if (unansweredCount > 0) {
+            msg = `⚠️ WARNING: You have ${unansweredCount} unanswered questions remaining!\n\nAre you absolutely sure you want to exit and submit?`;
+        }
+        
+        if (confirm(msg)) {
+            submitQuizAnswers();
+        }
+    }
+
+    function submitQuizAnswers() {
+        // Clean and terminate listener bindings to prevent alert prompt loops
+        clearInterval(timerInterval);
+        document.removeEventListener('visibilitychange', handleTabCheatInfraction);
+        window.removeEventListener('blur', handleTabCheatInfraction);
+
+        let correctCount = 0;
+        quizData.forEach((item, index) => {
+            const cleanUserAns = (userAnswers[index] || "").trim().toLowerCase();
+            const cleanCorrectAns = item.answer.trim().toLowerCase();
+            
+            // Check matching properties (accepts pure key option like "B" or string definition matches)
+            if (cleanUserAns === cleanCorrectAns || (cleanUserAns.length > 0 && cleanCorrectAns === cleanUserAns[0])) {
+                correctCount++;
+            }
+        });
+
+        // Clear view area frame and reveal results
+        const scorePercentage = ((correctCount / quizData.length) * 100).toFixed(1);
+        document.body.innerHTML = `
+            <div class="card" style="max-width: 500px; text-align: center;">
+                <h1 style="color: var(--success); margin-bottom: 15px;">Exam Completed</h1>
+                <p style="font-size:16px; margin-bottom: 25px;">Thank you for utilizing our secure testing matrix portal system.</p>
+                <div style="background:var(--gray-light); padding:20px; border-radius:8px; margin-bottom:20px; border:1px solid var(--gray-border)">
+                    <p style="font-size:14px; color:#555;">Candidate Score Report</p>
+                    <h2 style="font-size:42px; margin:10px 0; color:#111;">${correctCount} / ${quizData.length}</h2>
+                    <p style="font-weight:bold; color:var(--primary); font-size:18px;">Percentage Performance Score: ${scorePercentage}%</p>
+                </div>
+                <button class="btn btn-primary" onclick="window.location.reload()">Return to Main Login Portal</button>
+            </div>
+        `;
+
+        // Terminate full system window tracking configurations
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    }
+</script>
+
+</body>
+</html>
